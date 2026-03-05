@@ -1,0 +1,80 @@
+import streamlit as st
+from deep_translator import GoogleTranslator
+import time
+
+# 1. 페이지 설정
+st.set_page_config(page_title="유튜브 글로벌 번역기 v2", layout="wide")
+
+# 2. 스타일 설정
+st.markdown("""
+    <style>
+    .main { background-color: #f8f9fa; }
+    .label-box {
+        font-weight: bold; color: #ff4b4b; background-color: #fff1f1;
+        padding: 8px 15px; border-radius: 8px; border: 1px solid #ff4b4b;
+        display: inline-block; margin-bottom: 8px;
+    }
+    .stCodeBlock { border: 2px solid #ff4b4b !important; border-radius: 10px !important; }
+    </style>
+    """, unsafe_allow_html=True)
+
+st.title("📺 YouTube 영상 제목/더보기 번역기(made by 창수바시)")
+st.info("💡 너무 오래 앉아있지 않기. 체력과 건강은 성공의 지름길!")
+
+# 유튜브 스튜디오 가나다순 리스트
+youtube_langs = {
+    '광둥어 (홍콩)': 'zh-HK', '구자라트어': 'gu', '그리스어': 'el', '네덜란드어': 'nl', 
+    '네팔어': 'ne', '노르웨이어': 'no', '덴마크어': 'da', '독일어': 'de', '러시아어': 'ru', 
+    '루마니아어': 'ro', '마라티어': 'mr', '말레이어': 'ms', '말라얄람어': 'ml', 
+    '베트남어': 'vi', '벵골어': 'bn', '불가리아어': 'bg', '세르비아어': 'sr', 
+    '스웨덴어': 'sv', '스페인어': 'es', '슬로바키아어': 'sk', '아랍어': 'ar', 
+    '영어 (미국)': 'en', '우즈베크어': 'uz', '우크라이나어': 'uk', '이탈리아어': 'it', 
+    '인도네시아어': 'id', '일본어': 'ja', '자바어': 'jw', '중국어 (간체)': 'zh-CN', 
+    '중국어 (번체)': 'zh-TW', '체코어': 'cs', '카자흐어': 'kk', '칸나다어': 'kn', 
+    '크로아티아어': 'hr', '크메르어': 'km', '타갈로그어': 'tl', '타밀어': 'ta', 
+    '태국어': 'th', '터키어': 'tr', '텔루구어': 'te', '펀자브어': 'pa', '페르시아어': 'fa', 
+    '포르투갈어 (브라질)': 'pt', '폴란드어': 'pl', '프랑스어': 'fr', '핀란드어': 'fi', 
+    '헝가리어': 'hu', '힌디어': 'hi'
+}
+
+col1, col2 = st.columns([1, 1.2])
+
+with col1:
+    st.subheader("📝 한국어 원문")
+    title_input = st.text_input("동영상 제목", key="input_title")
+    desc_input = st.text_area("동영상 설명", height=350, key="input_desc")
+    st.divider()
+    run_btn = st.button("🚀 48개국 번역 시작", use_container_width=True, type="primary")
+
+with col2:
+    st.subheader("🌐 번역 결과")
+    
+    if run_btn and title_input and desc_input:
+        progress_bar = st.progress(0)
+        lang_items = list(youtube_langs.items())
+        
+        for idx, (name, code) in enumerate(lang_items):
+            try:
+                time.sleep(0.1) # 서버 보호를 위한 지연
+                progress_bar.progress((idx + 1) / len(lang_items))
+                
+                # 기본 번역 시도
+                try:
+                    t_title = GoogleTranslator(source='auto', target=code).translate(title_input)
+                    t_desc = GoogleTranslator(source='auto', target=code).translate(desc_input)
+                except:
+                    # 광둥어(zh-HK) 에러 시 중국어 번체(zh-TW)로 자동 우회
+                    if code == 'zh-HK':
+                        t_title = GoogleTranslator(source='auto', target='zh-TW').translate(title_input)
+                        t_desc = GoogleTranslator(source='auto', target='zh-TW').translate(desc_input)
+                    else:
+                        raise Exception("Translation Failed")
+                
+                with st.expander(f"📍 {name}"):
+                    st.markdown(f"<div class='label-box'>📌 {name} 제목</div>", unsafe_allow_html=True)
+                    st.code(t_title, language=None)
+                    st.markdown(f"<div class='label-box'>📝 {name} 설명</div>", unsafe_allow_html=True)
+                    st.code(t_desc, language=None)
+            except:
+                st.error(f"{name} 번역 중 오류가 발생했습니다. (잠시 후 다시 시도해 주세요)")
+        st.success("🎉 모든 번역 완료!")
