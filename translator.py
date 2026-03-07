@@ -15,7 +15,6 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 st.title("📺 YouTube 영상 제목/더보기 번역기(made by 창수바시)")
-st.info("💡 너무 오래 앉아 있지 않기. 체력과 건강은 곧 성공의 지름길!”)
 
 # 언어 리스트 48개
 youtube_langs = {
