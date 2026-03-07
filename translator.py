@@ -2,26 +2,22 @@ import streamlit as st
 from deep_translator import GoogleTranslator
 import time
 
-# 1. 페이지 설정
-st.set_page_config(page_title="유튜브 글로벌 번역기 v2", layout="wide")
+st.set_page_config(page_title="유튜브 글로벌 메타데이터 최적화", layout="wide")
 
-# 2. 스타일 설정
+# 디자인: 100자 초과 시 시각적 효과 강화
 st.markdown("""
     <style>
-    .main { background-color: #f8f9fa; }
-    .label-box {
-        font-weight: bold; color: #ff4b4b; background-color: #fff1f1;
-        padding: 8px 15px; border-radius: 8px; border: 1px solid #ff4b4b;
-        display: inline-block; margin-bottom: 8px;
-    }
-    .stCodeBlock { border: 2px solid #ff4b4b !important; border-radius: 10px !important; }
+    .limit-over { color: #ff4b4b; font-weight: bold; border: 2px solid #ff4b4b; padding: 10px; border-radius: 5px; background-color: #fff1f1; }
+    .limit-ok { color: #28a745; font-weight: bold; }
+    .stCodeBlock { border: 1px solid #ddd !important; }
     </style>
     """, unsafe_allow_html=True)
 
 st.title("📺 YouTube 영상 제목/더보기 번역기(made by 창수바시)")
-st.info("💡 너무 오래 앉아있지 않기. 체력과 건강은 성공의 지름길!")
+st.info("💡 너무 오래 앉아 있지 않기. 체력과 건강은 곧 성공의 지름길!”)
 
-# 유튜브 스튜디오 가나다순 리스트
+
+# 언어 리스트 (생략 가능 언어 위주 48개)
 youtube_langs = {
     '광둥어 (홍콩)': 'zh-HK', '구자라트어': 'gu', '그리스어': 'el', '네덜란드어': 'nl', 
     '네팔어': 'ne', '노르웨이어': 'no', '덴마크어': 'da', '독일어': 'de', '러시아어': 'ru', 
@@ -40,41 +36,48 @@ youtube_langs = {
 col1, col2 = st.columns([1, 1.2])
 
 with col1:
-    st.subheader("📝 한국어 원문")
-    title_input = st.text_input("동영상 제목", key="input_title")
-    desc_input = st.text_area("동영상 설명", height=350, key="input_desc")
+    st.subheader("📝 원문 입력")
+    title_in = st.text_input("동영상 제목 (100자 제한 대응)", placeholder="한국어 30~40자 내외가 가장 안전합니다.")
+    desc_in = st.text_area("동영상 설명 (제한 없음)", height=300)
     st.divider()
-    run_btn = st.button("🚀 48개국 번역 시작", use_container_width=True, type="primary")
+    run_btn = st.button("🚀 글로벌 번역 및 검사 시작", use_container_width=True, type="primary")
 
 with col2:
-    st.subheader("🌐 번역 결과")
+    st.subheader("🌐 번역 결과 및 실시간 교정")
     
-    if run_btn and title_input and desc_input:
-        progress_bar = st.progress(0)
-        lang_items = list(youtube_langs.items())
+    if run_btn and title_in and desc_in:
+        prog = st.progress(0)
+        items = list(youtube_langs.items())
         
-        for idx, (name, code) in enumerate(lang_items):
+        for i, (name, code) in enumerate(items):
+            time.sleep(0.05)
+            prog.progress((i+1)/len(items))
+            
             try:
-                time.sleep(0.1) # 서버 보호를 위한 지연
-                progress_bar.progress((idx + 1) / len(lang_items))
-                
-                # 기본 번역 시도
+                # 번역 실행 (광둥어 예외처리 포함)
                 try:
-                    t_title = GoogleTranslator(source='auto', target=code).translate(title_input)
-                    t_desc = GoogleTranslator(source='auto', target=code).translate(desc_input)
+                    t_title = GoogleTranslator(source='auto', target=code).translate(title_in)
+                    t_desc = GoogleTranslator(source='auto', target=code).translate(desc_in)
                 except:
-                    # 광둥어(zh-HK) 에러 시 중국어 번체(zh-TW)로 자동 우회
                     if code == 'zh-HK':
-                        t_title = GoogleTranslator(source='auto', target='zh-TW').translate(title_input)
-                        t_desc = GoogleTranslator(source='auto', target='zh-TW').translate(desc_input)
-                    else:
-                        raise Exception("Translation Failed")
+                        t_title = GoogleTranslator(source='auto', target='zh-TW').translate(title_in)
+                        t_desc = GoogleTranslator(source='auto', target='zh-TW').translate(desc_in)
+                    else: raise Exception()
+
+                title_len = len(t_title)
                 
-                with st.expander(f"📍 {name}"):
-                    st.markdown(f"<div class='label-box'>📌 {name} 제목</div>", unsafe_allow_html=True)
-                    st.code(t_title, language=None)
-                    st.markdown(f"<div class='label-box'>📝 {name} 설명</div>", unsafe_allow_html=True)
+                with st.expander(f"📍 {name} ({title_len}/100자)"):
+                    if title_len > 100:
+                        st.markdown(f"<div class='limit-over'>⚠️ {title_len}자로 제한을 초과했습니다! 아래 편집기에서 핵심만 남기고 지워주세요.</div>", unsafe_allow_html=True)
+                        # 실시간 수정이 가능한 텍스트 영역 제공
+                        edited_title = st.text_area(f"{name} 제목 수정하기", value=t_title, key=f"edit_{code}", help="내용을 지우면 실시간으로 복사 가능해집니다.")
+                        st.info(f"수정 후 현재 글자 수: **{len(edited_title)}자**")
+                        st.code(edited_title, language=None)
+                    else:
+                        st.markdown(f"글자 수: <span class='limit-ok'>{title_len}/100자 (안전)</span>", unsafe_allow_html=True)
+                        st.code(t_title, language=None)
+                    
+                    st.caption("📝 설명 (복사 후 붙여넣기)")
                     st.code(t_desc, language=None)
             except:
-                st.error(f"{name} 번역 중 오류가 발생했습니다. (잠시 후 다시 시도해 주세요)")
-        st.success("🎉 모든 번역 완료!")
+                st.error(f"{name} 번역 실패")
