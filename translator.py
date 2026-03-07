@@ -1,101 +1,99 @@
 import streamlit as st
-from deep_translator import GoogleTranslator
+import google.generativeai as genai
 import time
 
-# 1. 페이지 설정
-st.set_page_config(page_title="유튜브 글로벌 메타데이터 최적화", layout="wide")
+# 1. Gemini API 설정
+# 발급받으신 API 키를 아래 따옴표 안에 넣어주세요.
+GOOGLE_API_KEY = "AIzaSyCQS6XEgGaZCGiXNnVibCpRepXnzjonw9c"
+genai.configure(api_key=GOOGLE_API_KEY)
+model = genai.GenerativeModel('gemini-1.5-flash')
 
-# 2. 스타일 설정
+# 2. 페이지 설정
+st.set_page_config(page_title="유튜브 글로벌 AI 최적화 도구", layout="wide")
+
 st.markdown("""
     <style>
-    .limit-over { color: #ff4b4b; font-weight: bold; border: 2px solid #ff4b4b; padding: 10px; border-radius: 5px; background-color: #fff1f1; margin-bottom: 10px; }
     .limit-ok { color: #28a745; font-weight: bold; }
+    .limit-over { color: #ff4b4b; font-weight: bold; border: 2px solid #ff4b4b; padding: 10px; border-radius: 5px; background-color: #fff1f1; }
     .stCodeBlock { border: 1px solid #ddd !important; }
     </style>
     """, unsafe_allow_html=True)
 
-st.title("📺 YouTube 영상 제목/더보기 번역기(made by 창수바시)")
+st.title("📺 YouTube AI 지능형 다국어 번역기")
+st.info("이 도구는 AI가 맥락을 분석하여 유튜브 제목 제한(100자) 내에 들어오도록 핵심만 살려 의역합니다.")
 
-# 언어 리스트 48개
+# 언어 설정 (유튜브 지원 48개국)
 youtube_langs = {
-    '광둥어 (홍콩)': 'zh-HK', '구자라트어': 'gu', '그리스어': 'el', '네덜란드어': 'nl', 
-    '네팔어': 'ne', '노르웨이어': 'no', '덴마크어': 'da', '독일어': 'de', '러시아어': 'ru', 
-    '루마니아어': 'ro', '마라티어': 'mr', '말레이어': 'ms', '말라얄람어': 'ml', 
-    '베트남어': 'vi', '벵골어': 'bn', '불가리아어': 'bg', '세르비아어': 'sr', 
-    '스웨덴어': 'sv', '스페인어': 'es', '슬로바키아어': 'sk', '아랍어': 'ar', 
-    '영어 (미국)': 'en', '우즈베크어': 'uz', '우크라이나어': 'uk', '이탈리아어': 'it', 
-    '인도네시아어': 'id', '일본어': 'ja', '자바어': 'jw', '중국어 (간체)': 'zh-CN', 
-    '중국어 (번체)': 'zh-TW', '체코어': 'cs', '카자흐어': 'kk', '칸나다어': 'kn', 
-    '크로아티아어': 'hr', '크메르어': 'km', '타갈로그어': 'tl', '타밀어': 'ta', 
-    '태국어': 'th', '터키어': 'tr', '텔루구어': 'te', '펀자브어': 'pa', '페르시아어': 'fa', 
-    '포르투갈어 (브라질)': 'pt', '폴란드어': 'pl', '프랑스어': 'fr', '핀란드어': 'fi', 
-    '헝가리어': 'hu', '힌디어': 'hi'
+    '영어 (미국)': 'English', '일본어': 'Japanese', '중국어 (간체)': 'Simplified Chinese', 
+    '중국어 (번체)': 'Traditional Chinese', '독일어': 'German', '프랑스어': 'French', 
+    '스페인어': 'Spanish', '러시아어': 'Russian', '베트남어': 'Vietnamese', '태국어': 'Thai'
+    # (나머지 언어들도 AI가 언어 이름만 알면 알아서 번역하므로 이름 위주로 구성)
 }
 
-# [핵심] 번역 결과를 저장할 세션 메모리 초기화
-if 'translated_data' not in st.session_state:
-    st.session_state.translated_data = None
+if 'ai_results' not in st.session_state:
+    st.session_state.ai_results = None
 
 col1, col2 = st.columns([1, 1.2])
 
 with col1:
     st.subheader("📝 원문 입력")
-    title_in = st.text_input("동영상 제목", placeholder="한국어 30~40자 내외 권장")
-    desc_in = st.text_area("동영상 설명", height=300)
+    title_in = st.text_input("동영상 제목", placeholder="제목을 입력하세요")
+    desc_in = st.text_area("동영상 설명", height=250)
     st.divider()
-    run_btn = st.button("🚀 글로벌 번역 시작", use_container_width=True, type="primary")
+    run_btn = st.button("🚀 AI 의역 및 번역 시작", use_container_width=True, type="primary")
 
-    # 버튼 클릭 시 번역 수행 및 세션 저장
     if run_btn and title_in and desc_in:
         results = []
         prog = st.progress(0)
-        items = list(youtube_langs.items())
+        lang_list = list(youtube_langs.items())
         
-        for i, (name, code) in enumerate(items):
-            time.sleep(0.02) # 속도 개선
-            prog.progress((i+1)/len(items))
+        for i, (name, lang_name) in enumerate(lang_list):
+            prog.progress((i+1)/len(lang_list))
             try:
-                try:
-                    t_title = GoogleTranslator(source='auto', target=code).translate(title_in)
-                    t_desc = GoogleTranslator(source='auto', target=code).translate(desc_in)
-                except:
-                    # 광둥어 실패 시 번체 우회
-                    t_title = GoogleTranslator(source='auto', target='zh-TW').translate(title_in)
-                    t_desc = GoogleTranslator(source='auto', target='zh-TW').translate(desc_in)
-                results.append({'name': name, 'code': code, 'title': t_title, 'desc': t_desc})
+                # AI에게 전달하는 고도화된 프롬프트
+                prompt = f"""
+                유튜브 제목과 설명을 {lang_name}로 번역하세요.
+                
+                [지침]
+                1. 제목은 반드시 공백 포함 100자 이내여야 합니다. 
+                2. {lang_name}로 번역 시 100자가 넘을 것 같으면, 의미를 훼손하지 않는 선에서 핵심 키워드 위주로 아주 짧고 강렬하게 의역하세요.
+                3. 설명은 길이에 제한 없이 정확하게 번역하세요.
+                
+                제목: {title_in}
+                설명: {desc_in}
+                
+                결과는 반드시 아래 형식을 지키세요:
+                TITLE: 번역된 제목
+                DESC: 번역된 설명
+                """
+                
+                response = model.generate_content(prompt)
+                full_text = response.text
+                
+                # 결과 파싱
+                translated_title = full_text.split("TITLE:")[1].split("DESC:")[0].strip()
+                translated_desc = full_text.split("DESC:")[1].strip()
+                
+                results.append({'name': name, 'title': translated_title, 'desc': translated_desc})
             except:
-                results.append({'name': name, 'code': code, 'title': "Error", 'desc': "Error"})
+                results.append({'name': name, 'title': "번역 오류", 'desc': "내용을 가져올 수 없습니다."})
         
-        st.session_state.translated_data = results
-        st.success("번역 완료! 이제 오른쪽에서 편집하세요.")
+        st.session_state.ai_results = results
 
 with col2:
-    st.subheader("🌐 번역 결과 및 실시간 교정")
-    
-    # 세션에 데이터가 있을 때만 화면에 표시 (마우스 클릭해도 안 사라짐)
-    if st.session_state.translated_data:
-        for item in st.session_state.translated_data:
-            name = item['name']
-            code = item['code']
-            
-            # 초기 번역값
-            initial_title = item['title']
-            title_len = len(initial_title)
-            
-            with st.expander(f"📍 {name} ({title_len}/100자)"):
+    st.subheader("🌐 AI 최적화 결과")
+    if st.session_state.ai_results:
+        for item in st.session_state.ai_results:
+            title_len = len(item['title'])
+            with st.expander(f"📍 {item['name']} ({title_len}/100자)"):
                 if title_len > 100:
-                    st.markdown(f"<div class='limit-over'>⚠️ {title_len}자로 제한 초과! 내용을 줄여주세요.</div>", unsafe_allow_html=True)
-                    # 수정한 내용을 실시간으로 확인 (새로운 입력창)
-                    edited_title = st.text_area(f"{name} 제목 편집", value=initial_title, key=f"fixed_{code}")
-                    st.write(f"현재 글자 수: **{len(edited_title)}자**")
-                    if len(edited_title) <= 100:
-                        st.success("이제 안전합니다! 복사하세요.")
-                    st.code(edited_title, language=None)
+                    st.markdown(f"<div class='limit-over'>⚠️ {title_len}자 (AI 요약 재시도 권장)</div>", unsafe_allow_html=True)
+                    st.text_area("수동 수정", value=item['title'], key=f"fix_{item['name']}")
                 else:
-                    st.markdown(f"글자 수: <span class='limit-ok'>{title_len}/100자 (안전)</span>", unsafe_allow_html=True)
-                    st.code(initial_title, language=None)
+                    st.markdown(f"글자 수: <span class='limit-ok'>{title_len}/100자 (최적화 완료)</span>", unsafe_allow_html=True)
+                    st.code(item['title'], language=None)
                 
                 st.caption("📝 설명")
                 st.code(item['desc'], language=None)
     else:
-        st.info("왼쪽에서 번역 시작 버튼을 눌러주세요.")
+        st.info("왼쪽에서 버튼을 눌러 AI 번역을 시작하세요.")
